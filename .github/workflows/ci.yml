@@ -31,3 +31,17 @@ jobs:
         run: cabal test all --test-show-details=direct
       - name: Run model-checker example
         run: cabal run stateforge
+
+  reproducible-benchmark:
+    name: GHC 9.8 / reproducible benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: "9.8"
+          cabal-version: "3.10"
+      - name: Update package index
+        run: cabal update
+      - name: Run ordered-map and fingerprint-index benchmark
+        run: cabal bench stateforge-bench --benchmark-options="25000"
