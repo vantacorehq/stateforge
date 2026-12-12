@@ -3,6 +3,7 @@
 module Stateforge
   ( Config (..)
   , Counterexample (..)
+  , CounterexampleKind (..)
   , Model (..)
   , Outcome (..)
   , Result (..)
@@ -10,6 +11,7 @@ module Stateforge
   , Step (..)
   , Transition (..)
   , checkModel
+  , checkModelWithDeadlocks
   , replayCounterexample
   ) where
 
@@ -43,6 +45,7 @@ data Config = Config
 data Outcome
   = Safe
   | ViolationFound
+  | DeadlockFound
   | StateLimitReached
   deriving (Eq, Show)
 
@@ -52,8 +55,12 @@ data Step state = Step
   }
   deriving (Eq, Show)
 
+data CounterexampleKind = SafetyViolation | Deadlock
+  deriving (Eq, Show)
+
 data Counterexample state = Counterexample
-  { counterexampleInitial :: !state
+  { counterexampleKind :: !CounterexampleKind
+  , counterexampleInitial :: !state
   , counterexampleReason :: !String
   , counterexampleSteps :: ![Step state]
   }
@@ -75,7 +82,24 @@ data Result state = Result
 -- preserved, making the selected shortest counterexample reproducible.
 -- Reaching the state bound is inconclusive and never reported as 'Safe'.
 checkModel :: forall state. Ord state => Config -> Model state -> Result state
-checkModel config model =
+checkModel = checkModelInternal False
+
+-- | Check safety invariants and also report reachable states with no enabled
+-- transitions. Ordinary terminal states remain accepted by 'checkModel'.
+checkModelWithDeadlocks
+  :: forall state. Ord state
+  => Config
+  -> Model state
+  -> Result state
+checkModelWithDeadlocks = checkModelInternal True
+
+checkModelInternal
+  :: forall state. Ord state
+  => Bool
+  -> Config
+  -> Model state
+  -> Result state
+checkModelInternal detectDeadlocks config model =
   let initial = initialState model
       limit = max 1 (stateLimit config)
       initialQueue = Seq.singleton initial
@@ -109,10 +133,23 @@ checkModel config model =
                     expanded'
                     edges
                     peak
-                    (Just (Counterexample start reason (reconstruct current parents)))
+                    (Just (Counterexample SafetyViolation start reason
+                      (reconstruct current parents)))
                 Nothing ->
-                  case enqueueSuccessors limit current (transitions model current)
-                         remaining seen parents edges of
+                  let outgoing = transitions model current
+                   in if detectDeadlocks && null outgoing
+                        then
+                          Result
+                            DeadlockFound
+                            (Set.size seen)
+                            expanded'
+                            edges
+                            peak
+                            (Just (Counterexample Deadlock start
+                              "deadlock: no enabled transitions"
+                              (reconstruct current parents)))
+                        else case enqueueSuccessors limit current outgoing
+                                  remaining seen parents edges of
                     Left edges' ->
                       Result StateLimitReached (Set.size seen) expanded' edges' peak Nothing
                     Right (queue', seen', parents', edges') ->
@@ -173,6 +210,7 @@ data ReplayError
   = InitialStateMismatch
   | MissingTransition !Int !String
   | CounterexampleDoesNotViolate
+  | CounterexampleIsNotDeadlock
   | ViolationReasonMismatch !String !String
   deriving (Eq, Show)
 
@@ -191,12 +229,21 @@ replayCounterexample model trace
       Left InitialStateMismatch
   | otherwise = do
       finalState <- replaySteps 1 (initialState model) (counterexampleSteps trace)
-      case invariant model finalState of
-        Nothing -> Left CounterexampleDoesNotViolate
-        Just actualReason
-          | actualReason == counterexampleReason trace -> Right finalState
-          | otherwise ->
-              Left (ViolationReasonMismatch (counterexampleReason trace) actualReason)
+      case counterexampleKind trace of
+        SafetyViolation ->
+          case invariant model finalState of
+            Nothing -> Left CounterexampleDoesNotViolate
+            Just actualReason
+              | actualReason == counterexampleReason trace -> Right finalState
+              | otherwise ->
+                  Left (ViolationReasonMismatch (counterexampleReason trace) actualReason)
+        Deadlock ->
+          if not (null (transitions model finalState))
+            then Left CounterexampleIsNotDeadlock
+            else if counterexampleReason trace == "deadlock: no enabled transitions"
+              then Right finalState
+              else Left (ViolationReasonMismatch
+                (counterexampleReason trace) "deadlock: no enabled transitions")
   where
     replaySteps _ current [] = Right current
     replaySteps index current (step : rest) =
