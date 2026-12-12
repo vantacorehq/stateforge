@@ -1,3 +1,5 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Stateforge
   ( Config (..)
   , Counterexample (..)
@@ -70,7 +72,7 @@ data Result state = Result
 -- States are deduplicated by 'Ord'. The transition function's list order is
 -- preserved, making the selected shortest counterexample reproducible.
 -- Reaching the state bound is inconclusive and never reported as 'Safe'.
-checkModel :: Ord state => Config -> Model state -> Result state
+checkModel :: forall state. Ord state => Config -> Model state -> Result state
 checkModel config model =
   let start = initialState model
       limit = max 1 (stateLimit config)
