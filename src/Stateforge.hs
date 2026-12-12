@@ -12,6 +12,7 @@ module Stateforge
   , Transition (..)
   , checkModel
   , checkModelWithDeadlocks
+  , checkModelWithHash
   , replayCounterexample
   ) where
 
@@ -21,6 +22,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Sequence as Seq
 import Data.Sequence (Seq, ViewL (..), (|>))
 import qualified Data.Set as Set
+import Data.Word (Word64)
 
 -- | A transition has a stable label for readable counterexample traces.
 data Transition state = Transition
@@ -75,6 +77,83 @@ data Result state = Result
   , counterexample :: !(Maybe (Counterexample state))
   }
   deriving (Eq, Show)
+
+
+-- | Exhaustively check a model using a caller-supplied state fingerprint.
+--
+-- Hash buckets retain the full states and compare them for equality before
+-- deduplicating. Hash collisions therefore affect performance, never results.
+-- The caller must supply a deterministic fingerprint for reproducible search.
+checkModelWithHash
+  :: forall state. Ord state
+  => (state -> Word64)
+  -> Config
+  -> Model state
+  -> Result state
+checkModelWithHash fingerprint config model =
+  let initial = initialState model
+      limit = max 1 (stateLimit config)
+      initialQueue = Seq.singleton initial
+      initialSeen = Map.singleton (fingerprint initial) [initial]
+      initialParents = Map.singleton initial Nothing
+   in search limit initialQueue initialSeen initialParents 1 0 0 1
+  where
+    search
+      :: Int
+      -> Seq state
+      -> Map Word64 [state]
+      -> Map state (Maybe (state, String))
+      -> Int
+      -> Int
+      -> Int
+      -> Int
+      -> Result state
+    search limit queue seen parents seenCount expanded edges peak =
+      case Seq.viewl queue of
+        EmptyL -> Result Safe seenCount expanded edges peak Nothing
+        current :< remaining ->
+          let expanded' = expanded + 1
+           in case invariant model current of
+                Just reason ->
+                  Result ViolationFound seenCount expanded' edges peak
+                    (Just (Counterexample SafetyViolation (initialState model)
+                      reason (reconstruct current parents)))
+                Nothing ->
+                  let outgoing = transitions model current
+                   in case enqueue limit current outgoing remaining seen parents
+                          seenCount edges of
+                        Left (seen', count', edges') ->
+                          Result StateLimitReached count' expanded' edges' peak Nothing
+                        Right (queue', seen', count', parents', edges') ->
+                          search limit queue' seen' parents' count' expanded'
+                            edges' (max peak (Seq.length queue'))
+    enqueue limit parent outgoing queue seen parents seenCount edges =
+      foldl' addOne (Right (queue, seen, seenCount, parents, edges)) outgoing
+      where
+        addOne (Left stopped) _ = Left stopped
+        addOne (Right (pending, buckets, count, predecessors, examined)) edge =
+          let examined' = examined + 1
+              next = targetState edge
+              hash = fingerprint next
+              bucket = Map.findWithDefault [] hash buckets
+           in if any (== next) bucket
+                then Right (pending, buckets, count, predecessors, examined')
+                else if count >= limit
+                  then Left (buckets, count, examined')
+                  else Right
+                    ( pending |> next
+                    , Map.insert hash (next : bucket) buckets
+                    , count + 1
+                    , Map.insert next (Just (parent, transitionLabel edge)) predecessors
+                    , examined'
+                    )
+    reconstruct destination parents = walk destination []
+      where
+        walk current accumulated =
+          case Map.lookup current parents of
+            Just (Just (previous, action)) ->
+              walk previous (Step action current : accumulated)
+            _ -> accumulated
 
 -- | Exhaustively check a finite model using deterministic breadth-first search.
 --
