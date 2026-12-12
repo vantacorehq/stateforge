@@ -9,6 +9,7 @@ main = do
   testViolationTrace
   testDuplicateElimination
   testStateLimit
+  testStateLimitCountsAdmittedBranches
   testCounterexampleReplay
   testLargeStateSpace
   testDeadlockDetection
@@ -193,3 +194,28 @@ testHashCollisionSafety = do
   assert "custom fingerprint search agrees with ordered search"
     (outcome hashed == outcome ordered
       && discoveredStates hashed == discoveredStates ordered)
+
+testStateLimitCountsAdmittedBranches :: IO ()
+testStateLimitCountsAdmittedBranches = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \n ->
+              if n == 0
+                then [ Transition "one" 1
+                     , Transition "two" 2
+                     , Transition "three" 3
+                     , Transition "four" 4
+                     ]
+                else []
+          , invariant = const Nothing
+          }
+      result = checkModel (Config 3) model
+  assert "branching state limit is inconclusive"
+    (outcome result == StateLimitReached)
+  assert "states admitted before the limit are counted"
+    (discoveredStates result == 3)
+  assert "frontier retains states admitted before the limit"
+    (peakFrontier result == 2)
+  assert "the transition that reaches the limit is counted as examined"
+    (examinedTransitions result == 3)
