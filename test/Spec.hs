@@ -14,6 +14,7 @@ main = do
   testLargeStateSpace
   testDeadlockDetection
   testHashCollisionSafety
+  testHashStateLimitFrontier
   putStrLn "All STATEFORGE tests passed."
 
 assert :: String -> Bool -> IO ()
@@ -218,4 +219,29 @@ testStateLimitCountsAdmittedBranches = do
   assert "frontier retains states admitted before the limit"
     (peakFrontier result == 2)
   assert "the transition that reaches the limit is counted as examined"
+    (examinedTransitions result == 3)
+
+testHashStateLimitFrontier :: IO ()
+testHashStateLimitFrontier = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \n ->
+              if n == 0
+                then [ Transition "one" 1
+                     , Transition "two" 2
+                     , Transition "three" 3
+                     , Transition "four" 4
+                     ]
+                else []
+          , invariant = const Nothing
+          }
+      result = checkModelWithHash (const 0) (Config 3) model
+  assert "hash-indexed search reports an inconclusive bound"
+    (outcome result == StateLimitReached)
+  assert "hash-indexed search counts admitted states"
+    (discoveredStates result == 3)
+  assert "hash-indexed search retains its pending frontier"
+    (peakFrontier result == 2)
+  assert "hash-indexed search counts the transition reaching the bound"
     (examinedTransitions result == 3)
