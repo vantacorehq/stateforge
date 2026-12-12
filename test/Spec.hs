@@ -169,6 +169,13 @@ testDeadlockDetection = do
             }
       assert "replay rejects a trace after deadlock is repaired"
         (replayCounterexample repaired trace == Left CounterexampleIsNotDeadlock)
+      let newlyUnsafe = model
+            { invariant = \n ->
+                if n == 1 then Just "terminal state violates safety" else Nothing
+            }
+      assert "deadlock replay rejects a terminal state that now violates an invariant"
+        (replayCounterexample newlyUnsafe trace
+          == Left (DeadlockStateViolatesInvariant "terminal state violates safety"))
 
 testHashCollisionSafety :: IO ()
 testHashCollisionSafety = do
