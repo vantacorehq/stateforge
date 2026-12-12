@@ -12,6 +12,7 @@ main = do
   testCounterexampleReplay
   testLargeStateSpace
   testDeadlockDetection
+  testHashCollisionSafety
   putStrLn "All STATEFORGE tests passed."
 
 assert :: String -> Bool -> IO ()
@@ -166,3 +167,29 @@ testDeadlockDetection = do
             }
       assert "replay rejects a trace after deadlock is repaired"
         (replayCounterexample repaired trace == Left CounterexampleIsNotDeadlock)
+
+testHashCollisionSafety :: IO ()
+testHashCollisionSafety = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \n ->
+              case n of
+                0 -> [Transition "to-one" 1, Transition "to-two" 2]
+                1 -> [Transition "to-three" 3]
+                2 -> [Transition "to-three" 3]
+                3 -> [Transition "cycle" 0]
+                _ -> []
+          , invariant = const Nothing
+          }
+      hashed = checkModelWithHash (const 0) (Config 10) model
+      ordered = checkModel (Config 10) model
+  assert "colliding fingerprints never merge distinct states"
+    (outcome hashed == Safe && discoveredStates hashed == 4)
+  assert "collision-safe index expands every distinct state once"
+    (expandedStates hashed == 4)
+  assert "collision-safe index preserves every generated edge"
+    (examinedTransitions hashed == 4)
+  assert "custom fingerprint search agrees with ordered search"
+    (outcome hashed == outcome ordered
+      && discoveredStates hashed == discoveredStates ordered)
