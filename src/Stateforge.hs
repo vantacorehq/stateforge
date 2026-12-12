@@ -292,6 +292,7 @@ data ReplayError
   | MissingTransition !Int !String
   | CounterexampleDoesNotViolate
   | CounterexampleIsNotDeadlock
+  | DeadlockStateViolatesInvariant !String
   | ViolationReasonMismatch !String !String
   deriving (Eq, Show)
 
@@ -319,12 +320,15 @@ replayCounterexample model trace
               | otherwise ->
                   Left (ViolationReasonMismatch (counterexampleReason trace) actualReason)
         Deadlock ->
-          if not (null (transitions model finalState))
-            then Left CounterexampleIsNotDeadlock
-            else if counterexampleReason trace == "deadlock: no enabled transitions"
-              then Right finalState
-              else Left (ViolationReasonMismatch
-                (counterexampleReason trace) "deadlock: no enabled transitions")
+          case invariant model finalState of
+            Just reason -> Left (DeadlockStateViolatesInvariant reason)
+            Nothing ->
+              if not (null (transitions model finalState))
+                then Left CounterexampleIsNotDeadlock
+                else if counterexampleReason trace == "deadlock: no enabled transitions"
+                  then Right finalState
+                  else Left (ViolationReasonMismatch
+                    (counterexampleReason trace) "deadlock: no enabled transitions")
   where
     replaySteps _ current [] = Right current
     replaySteps index current (step : rest) =
