@@ -4,6 +4,15 @@ import Stateforge
 
 type LockState = (Bool, Bool)
 
+stalledWorkerModel :: Model String
+stalledWorkerModel =
+  Model
+    { initialState = "queued"
+    , transitions = \state ->
+        [Transition "worker-stalls" "stalled" | state == "queued"]
+    , invariant = const Nothing
+    }
+
 brokenLockModel :: Model LockState
 brokenLockModel =
   Model
@@ -35,7 +44,20 @@ main = do
       putStrLn ("  initial: " ++ show (counterexampleInitial trace))
       mapM_ printStep (zip [1 :: Int ..] (counterexampleSteps trace))
       putStrLn ("  violation: " ++ counterexampleReason trace)
+
+  let deadlockResult =
+        checkModelWithDeadlocks (Config {stateLimit = 1000}) stalledWorkerModel
+  putStrLn ("Deadlock analysis: " ++ show (outcome deadlockResult))
+  case counterexample deadlockResult of
+    Nothing -> pure ()
+    Just trace -> do
+      putStrLn ("  terminal state: " ++ show (lastState trace))
+      putStrLn ("  trace length: " ++ show (length (counterexampleSteps trace)))
   where
+    lastState trace =
+      case reverse (counterexampleSteps trace) of
+        step : _ -> stepState step
+        [] -> counterexampleInitial trace
     printStep (index, step) =
       putStrLn
         ( "  " ++ show index ++ ". " ++ stepAction step
