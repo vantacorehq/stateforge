@@ -4,6 +4,7 @@ import Control.Exception (evaluate)
 import Data.Bits (shiftR, xor)
 import Data.List (sort)
 import Data.Word (Word64)
+import GHC.Conc (getNumCapabilities, getNumProcessors)
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
 import System.Info (arch, compilerName, compilerVersion, os)
@@ -22,6 +23,10 @@ main = do
   printf "states_requested=%d\n" states
   printf "compiler=%s-%s\n" compilerName (show compilerVersion)
   printf "os=%s\narchitecture=%s\n" os arch
+  capabilities <- getNumCapabilities
+  processors <- getNumProcessors
+  printf "runtime_capabilities=%d\\n" capabilities
+  printf "logical_processors=%d\\n" processors
   putStrLn "timer=process_cpu_time"
   measure "ordered-map" (pure (checkModel config model)) states
   measure "fingerprint-index"
