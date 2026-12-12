@@ -7,7 +7,7 @@ STATEFORGE explores reachable states breadth-first, checks safety invariants, de
 ## Capabilities
 
 - Breadth-first exploration of finite transition systems.
-- Global state deduplication using ordered state keys.
+- Global state deduplication using ordered state keys, with an optional caller-supplied 64-bit fingerprint index that verifies full state equality inside collision buckets.
 - Safety invariant checks with explanatory violations.
 - Shortest counterexample reconstruction under BFS ordering.
 - A hard state limit that reports an inconclusive result instead of claiming safety.
@@ -52,7 +52,7 @@ An invariant returns `Nothing` for a valid state or `Just reason` for a violatio
 - `DeadlockFound`: deadlock mode found a reachable state with no enabled transitions.
 - `StateLimitReached`: exploration stopped at the configured bound; safety is **not** established.
 
-States must have an `Ord` instance. Equivalent states must compare equal for deduplication to be sound.
+States must have an `Ord` instance. Equivalent states must compare equal for deduplication to be sound. `checkModelWithHash fingerprint config model` allows a deterministic 64-bit fingerprint to select a bucket; the explorer still compares complete states inside each bucket, so hash collisions cannot merge distinct states. A poor fingerprint can reduce performance, but cannot change the explored state graph.
 
 ## Correctness contract
 
@@ -67,4 +67,4 @@ cabal test all
 cabal run stateforge
 ```
 
-The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, bounded exploration, stale-trace rejection, deadlock detection and replay, and a 5,001-state exhaustive traversal. Counterexample replay checks that every recorded action still exists and reaches the recorded state, then confirms that the final invariant violation and reason still match the model.
+The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, bounded exploration, stale-trace rejection, deadlock detection and replay, a 5,001-state exhaustive traversal, and forced fingerprint collisions to verify collision-safe deduplication. Counterexample replay checks that every recorded action still exists and reaches the recorded state, then confirms that the final invariant violation and reason still match the model.
