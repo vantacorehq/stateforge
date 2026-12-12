@@ -3,14 +3,15 @@ module Main (main) where
 import Control.Monad (unless)
 import Stateforge
 
-type BitState = (Bool, Bool)
-
 main :: IO ()
 main = do
   testSafeExhaustion
   testViolationTrace
   testDuplicateElimination
   testStateLimit
+  testCounterexampleReplay
+  testLargeStateSpace
+  testDeadlockDetection
   putStrLn "All STATEFORGE tests passed."
 
 assert :: String -> Bool -> IO ()
