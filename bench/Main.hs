@@ -16,7 +16,7 @@ main = do
   let states = case args of
         value : _ -> max 2 (read value)
         [] -> 50000
-      model = linearModel states
+      model = linearModel (states - 1)
       config = Config (states + 1)
   putStrLn "benchmark=stateforge-linear-state-space"
   printf "states_requested=%d\n" states
