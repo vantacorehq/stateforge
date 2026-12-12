@@ -165,3 +165,44 @@ checkModel config model =
             Just (Just (previous, action)) ->
               walk previous (Step action current : accumulated)
             _ -> accumulated
+
+-- | Errors found while checking that a stored counterexample still replays.
+data ReplayError
+  = InitialStateMismatch
+  | MissingTransition !Int !String
+  | CounterexampleDoesNotViolate
+  | ViolationReasonMismatch !String !String
+  deriving (Eq, Show)
+
+-- | Replay and validate a counterexample against the exact model.
+--
+-- Every action label must identify an outgoing edge to the recorded next
+-- state. The final state must violate the invariant for the recorded reason.
+-- This detects stale traces after a model changes.
+replayCounterexample
+  :: Eq state
+  => Model state
+  -> Counterexample state
+  -> Either ReplayError state
+replayCounterexample model trace
+  | counterexampleInitial trace /= initialState model =
+      Left InitialStateMismatch
+  | otherwise = do
+      finalState <- replaySteps 1 (initialState model) (counterexampleSteps trace)
+      case invariant model finalState of
+        Nothing -> Left CounterexampleDoesNotViolate
+        Just actualReason
+          | actualReason == counterexampleReason trace -> Right finalState
+          | otherwise ->
+              Left (ViolationReasonMismatch (counterexampleReason trace) actualReason)
+  where
+    replaySteps _ current [] = Right current
+    replaySteps index current (step : rest) =
+      case
+        [ targetState edge
+        | edge <- transitions model current
+        , transitionLabel edge == stepAction step
+        , targetState edge == stepState step
+        ] of
+        next : _ -> replaySteps (index + 1) next rest
+        [] -> Left (MissingTransition index (stepAction step))
