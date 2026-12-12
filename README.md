@@ -64,4 +64,4 @@ cabal test all
 cabal run stateforge
 ```
 
-The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, and bounded exploration.
+The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, bounded exploration, stale-trace rejection, and a 5,001-state exhaustive traversal. Counterexample replay checks that every recorded action still exists and reaches the recorded state, then confirms that the final invariant violation and reason still match the model.
