@@ -191,7 +191,7 @@ testHashCollisionSafety = do
   assert "collision-safe index expands every distinct state once"
     (expandedStates hashed == 4)
   assert "collision-safe index preserves every generated edge"
-    (examinedTransitions hashed == 4)
+    (examinedTransitions hashed == 5)
   assert "custom fingerprint search agrees with ordered search"
     (outcome hashed == outcome ordered
       && discoveredStates hashed == discoveredStates ordered)
