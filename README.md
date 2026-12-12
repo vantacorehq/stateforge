@@ -41,6 +41,17 @@ Counterexample:
 
 The safety trace is minimal in number of transitions because exploration uses breadth-first search. The executable then runs deadlock mode against a second model and reports the stalled terminal state.
 
+
+## Reproducible benchmark
+
+Run the benchmark locally with:
+
+```sh
+cabal bench stateforge-bench --benchmark-options="50000"
+```
+
+The benchmark compares the ordered-state index with the optional fingerprint-bucket index on the same deterministic linear transition system. It performs two warm-up runs and seven measured runs per strategy, reports median and p95 process CPU time, and prints the compiler, operating system, and architecture. The CI workflow runs the same benchmark at 25,000 states. Results are environment-specific; compare runs on the same machine and toolchain rather than treating one CI timing as a universal performance claim.
+
 ## Library API
 
 Construct a `Model` from an initial state, a transition function, and an invariant, then call `checkModel (Config { stateLimit = 100000 }) model`. Use `checkModelWithDeadlocks` when terminal states should be treated as deadlocks; ordinary `checkModel` continues to allow intentional terminal states.
