@@ -1,0 +1,67 @@
+# STATEFORGE
+
+A deterministic state-space model checker for finite-state distributed systems, written in Haskell.
+
+STATEFORGE explores reachable states breadth-first, checks safety invariants, deduplicates equivalent states, and reconstructs a shortest counterexample trace when a violation is found.
+
+## Capabilities
+
+- Breadth-first exploration of finite transition systems.
+- Global state deduplication using ordered state keys.
+- Safety invariant checks with explanatory violations.
+- Shortest counterexample reconstruction under BFS ordering.
+- A hard state limit that reports an inconclusive result instead of claiming safety.
+- Deterministic exploration when transitions are returned deterministically.
+- Metrics: discovered states, expanded states, transitions, and peak frontier.
+
+## Build
+
+Requirements: GHC 9.2+ and Cabal 3.8+.
+
+```sh
+cabal build all
+cabal test all
+cabal run stateforge
+```
+
+## Example
+
+The executable checks a deliberately flawed two-node lock model. Each node can independently believe it acquired a shared lock. The invariant forbids both nodes from holding it simultaneously.
+
+```text
+Outcome: ViolationFound
+Counterexample:
+  initial: (False,False)
+  1. node-a-acquires -> (True,False)
+  2. node-b-acquires -> (True,True)
+  violation: both nodes believe they hold the lock
+```
+
+The trace is minimal in number of transitions because exploration uses breadth-first search.
+
+## Library API
+
+Construct a `Model` from an initial state, a transition function, and an invariant, then call `checkModel (Config { stateLimit = 100000 }) model`.
+
+An invariant returns `Nothing` for a valid state or `Just reason` for a violation. The result distinguishes:
+
+- `Safe`: the reachable state space was fully explored.
+- `ViolationFound`: an invariant violation and counterexample were found.
+- `StateLimitReached`: exploration stopped at the configured bound; safety is **not** established.
+
+States must have an `Ord` instance. Equivalent states must compare equal for deduplication to be sound.
+
+## Correctness contract
+
+STATEFORGE verifies safety properties over the transition system supplied by the model. It does not prove that the model faithfully represents an external implementation. A `Safe` result means every reachable state in that finite model satisfies the supplied invariant; it is not a proof of liveness or unbounded-system correctness.
+
+Transition ordering is preserved. Given a deterministic transition function, BFS and counterexample selection are reproducible.
+
+## Development
+
+```sh
+cabal test all
+cabal run stateforge
+```
+
+The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, and bounded exploration.
