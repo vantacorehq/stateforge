@@ -122,7 +122,7 @@ checkModelWithHash fingerprint config model =
                   let outgoing = transitions model current
                    in case enqueue limit current outgoing remaining seen parents
                           seenCount edges of
-                        Left (seen', count', edges') ->
+                        Left (_, count', edges') ->
                           Result StateLimitReached count' expanded' edges' peak Nothing
                         Right (queue', seen', count', parents', edges') ->
                           search limit queue' seen' parents' count' expanded'
