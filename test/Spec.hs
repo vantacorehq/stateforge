@@ -85,3 +85,53 @@ testStateLimit = do
   assert "bound never reports safety" (outcome result /= Safe)
   assert "exactly the configured number of states are admitted"
     (discoveredStates result == 3)
+
+testCounterexampleReplay :: IO ()
+testCounterexampleReplay = do
+  let model =
+        Model
+          { initialState = (False, False)
+          , transitions = \(a, b) ->
+              [Transition "a-enters" (True, b) | not a]
+                ++ [Transition "b-enters" (a, True) | not b]
+          , invariant = \(a, b) ->
+              if a && b then Just "mutual exclusion violated" else Nothing
+          }
+      result = checkModel (Config 20) model
+  case counterexample result of
+    Nothing -> fail "FAILED: replay fixture has no counterexample"
+    Just trace -> do
+      assert "generated counterexample replays to violation"
+        (replayCounterexample model trace == Right (True, True))
+      let altered = trace
+            { counterexampleSteps =
+                [Step "not-a-real-transition" (True, False)]
+            }
+      assert "replay rejects a stale or modified action"
+        (case replayCounterexample model altered of
+           Left (MissingTransition 1 "not-a-real-transition") -> True
+           _ -> False)
+      let changedModel = model
+            { invariant = const Nothing }
+      assert "replay rejects a trace after invariant changes"
+        (replayCounterexample changedModel trace == Left CounterexampleDoesNotViolate)
+
+testLargeStateSpace :: IO ()
+testLargeStateSpace = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \n ->
+              if n < 5000 then [Transition "advance" (n + 1)] else []
+          , invariant = const Nothing
+          }
+      result = checkModel (Config 5001) model
+  assert "large finite chain is exhaustively checked" (outcome result == Safe)
+  assert "large chain discovers each state exactly once"
+    (discoveredStates result == 5001)
+  assert "large chain expands every reachable state"
+    (expandedStates result == 5001)
+  assert "large chain counts each edge"
+    (examinedTransitions result == 5000)
+  assert "single-successor traversal has a one-state frontier"
+    (peakFrontier result == 1)
