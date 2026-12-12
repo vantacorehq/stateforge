@@ -229,8 +229,9 @@ checkModelInternal detectDeadlocks config model =
                               (reconstruct current parents)))
                         else case enqueueSuccessors limit current outgoing
                                   remaining seen parents edges of
-                    Left edges' ->
-                      Result StateLimitReached (Set.size seen) expanded' edges' peak Nothing
+                    Left (queue', seen', edges') ->
+                      Result StateLimitReached (Set.size seen') expanded' edges'
+                        (max peak (Seq.length queue')) Nothing
                     Right (queue', seen', parents', edges') ->
                       search
                         limit
@@ -250,11 +251,11 @@ checkModelInternal detectDeadlocks config model =
       -> Set.Set state
       -> Map state (Maybe (state, String))
       -> Int
-      -> Either Int (Seq state, Set.Set state, Map state (Maybe (state, String)), Int)
+      -> Either (Seq state, Set.Set state, Int) (Seq state, Set.Set state, Map state (Maybe (state, String)), Int)
     enqueueSuccessors limit parent outgoing queue seen parents edges =
       foldl' addOne (Right (queue, seen, parents, edges)) outgoing
       where
-        addOne (Left stoppedAt) _ = Left stoppedAt
+        addOne (Left stopped) _ = Left stopped
         addOne (Right (pending, visited, predecessors, count)) transition =
           let count' = count + 1
               next = targetState transition
@@ -262,7 +263,7 @@ checkModelInternal detectDeadlocks config model =
                 then Right (pending, visited, predecessors, count')
                 else
                   if Set.size visited >= limit
-                    then Left count'
+                    then Left (pending, visited, count')
                     else
                       Right
                         ( pending |> next
