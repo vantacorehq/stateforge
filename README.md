@@ -12,7 +12,7 @@ STATEFORGE explores reachable states breadth-first, checks safety invariants, de
 - Shortest counterexample reconstruction under BFS ordering.
 - A hard state limit that reports an inconclusive result instead of claiming safety.
 - Optional deadlock detection for reachable states with no enabled transitions.
-- Replayable deadlock traces that become invalid when the model is repaired.
+- Replayable deadlock traces that are rejected when transitions or safety invariants change.
 - Deterministic exploration when transitions are returned deterministically.
 - Metrics: discovered states, expanded states, transitions, and peak frontier.
 
