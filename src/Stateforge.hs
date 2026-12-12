@@ -122,8 +122,9 @@ checkModelWithHash fingerprint config model =
                   let outgoing = transitions model current
                    in case enqueue limit current outgoing remaining seen parents
                           seenCount edges of
-                        Left (_, count', edges') ->
-                          Result StateLimitReached count' expanded' edges' peak Nothing
+                        Left (pending, _, count', edges') ->
+                          Result StateLimitReached count' expanded' edges'
+                            (max peak (Seq.length pending)) Nothing
                         Right (queue', seen', count', parents', edges') ->
                           search limit queue' seen' parents' count' expanded'
                             edges' (max peak (Seq.length queue'))
@@ -139,7 +140,7 @@ checkModelWithHash fingerprint config model =
            in if any (== next) bucket
                 then Right (pending, buckets, count, predecessors, examined')
                 else if count >= limit
-                  then Left (buckets, count, examined')
+                  then Left (pending, buckets, count, examined')
                   else Right
                     ( pending |> next
                     , Map.insert hash (next : bucket) buckets
