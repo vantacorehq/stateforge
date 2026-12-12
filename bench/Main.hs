@@ -9,15 +9,20 @@ import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
 import System.Info (arch, compilerName, compilerVersion, os)
 import Text.Printf (printf)
+import Text.Read (readMaybe)
 import Stateforge
 
 main :: IO ()
 main = do
   args <- getArgs
-  let states = case args of
-        value : _ -> max 2 (read value)
-        [] -> 50000
-      model = linearModel (states - 1)
+  states <- case args of
+    [] -> pure 50000
+    [value] ->
+      case readMaybe value of
+        Just count | count >= 2 && count < maxBound -> pure count
+        _ -> fail "usage: stateforge-bench [state-count>=2]"
+    _ -> fail "usage: stateforge-bench [state-count>=2]"
+  let model = linearModel (states - 1)
       config = Config (states + 1)
   putStrLn "benchmark=stateforge-linear-state-space"
   printf "states_requested=%d\n" states
