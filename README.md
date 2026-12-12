@@ -28,7 +28,7 @@ cabal run stateforge
 
 ## Example
 
-The executable checks a deliberately flawed two-node lock model. Each node can independently believe it acquired a shared lock. The invariant forbids both nodes from holding it simultaneously.
+The executable checks two independent models: a deliberately flawed two-node lock protocol, where both nodes can believe they acquired a shared lock, and a stalled-worker model that demonstrates reachable deadlock detection.
 
 ```text
 Outcome: ViolationFound
@@ -39,7 +39,7 @@ Counterexample:
   violation: both nodes believe they hold the lock
 ```
 
-The trace is minimal in number of transitions because exploration uses breadth-first search.
+The safety trace is minimal in number of transitions because exploration uses breadth-first search. The executable then runs deadlock mode against a second model and reports the stalled terminal state.
 
 ## Library API
 
