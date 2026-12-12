@@ -135,3 +135,33 @@ testLargeStateSpace = do
     (examinedTransitions result == 5000)
   assert "single-successor traversal has a one-state frontier"
     (peakFrontier result == 1)
+
+testDeadlockDetection :: IO ()
+testDeadlockDetection = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \n ->
+              if n == 0 then [Transition "finish" 1] else []
+          , invariant = const Nothing
+          }
+      ordinary = checkModel (Config 10) model
+      checked = checkModelWithDeadlocks (Config 10) model
+  assert "ordinary safety checking permits intentional terminal states"
+    (outcome ordinary == Safe)
+  assert "deadlock mode identifies a reachable terminal state"
+    (outcome checked == DeadlockFound)
+  case counterexample checked of
+    Nothing -> fail "FAILED: missing deadlock trace"
+    Just trace -> do
+      assert "deadlock trace reaches terminal state"
+        (map stepState (counterexampleSteps trace) == [1])
+      assert "deadlock trace is replayable"
+        (replayCounterexample model trace == Right 1)
+      let repaired = model
+            { transitions = \n ->
+                if n == 0 then [Transition "finish" 1]
+                else [Transition "recover" 2]
+            }
+      assert "replay rejects a trace after deadlock is repaired"
+        (replayCounterexample repaired trace == Left CounterexampleIsNotDeadlock)
