@@ -29,8 +29,8 @@ main = do
 
 measure :: String -> IO (Result Int) -> Int -> IO ()
 measure label action states = do
-  mapM_ (\_ -> run action) [1 .. (2 :: Int)]
-  samples <- mapM (\_ -> timed action) [1 .. (7 :: Int)]
+  mapM_ (\_ -> run action states) [1 .. (2 :: Int)]
+  samples <- mapM (\_ -> timed action states) [1 .. (7 :: Int)]
   let ordered = sort samples
       median = ordered !! 3
       p95 = ordered !! 6
@@ -38,22 +38,27 @@ measure label action states = do
   printf "strategy=%s median_ms=%.3f p95_ms=%.3f states_per_second=%.0f\n"
     label (median / 1.0e9) (p95 / 1.0e9) statesPerSecond
 
-run :: IO (Result Int) -> IO ()
-run action = do
+run :: IO (Result Int) -> Int -> IO ()
+run action expectedStates = do
   result <- action
   _ <- evaluate
     ( discoveredStates result + expandedStates result
         + examinedTransitions result + outcomeScore (outcome result)
     )
-  pure ()
+  if outcome result /= Safe
+      || discoveredStates result /= expectedStates
+      || expandedStates result /= expectedStates
+      || examinedTransitions result /= expectedStates - 1
+    then fail "benchmark model did not exhaust the expected linear state space"
+    else pure ()
   where
     outcomeScore Safe = 0
     outcomeScore _ = 1
 
-timed :: IO (Result Int) -> IO Double
-timed action = do
+timed :: IO (Result Int) -> Int -> IO Double
+timed action expectedStates = do
   start <- getCPUTime
-  run action
+  run action expectedStates
   end <- getCPUTime
   pure (fromIntegral (end - start))
 
