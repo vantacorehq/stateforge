@@ -6,9 +6,11 @@ module Stateforge
   , Model (..)
   , Outcome (..)
   , Result (..)
+  , ReplayError (..)
   , Step (..)
   , Transition (..)
   , checkModel
+  , replayCounterexample
   ) where
 
 import Data.Foldable (foldl')
@@ -74,11 +76,11 @@ data Result state = Result
 -- Reaching the state bound is inconclusive and never reported as 'Safe'.
 checkModel :: forall state. Ord state => Config -> Model state -> Result state
 checkModel config model =
-  let start = initialState model
+  let initial = initialState model
       limit = max 1 (stateLimit config)
-      initialQueue = Seq.singleton start
-      initialSeen = Set.singleton start
-      initialParents = Map.singleton start Nothing
+      initialQueue = Seq.singleton initial
+      initialSeen = Set.singleton initial
+      initialParents = Map.singleton initial Nothing
    in search limit initialQueue initialSeen initialParents 0 0 1
   where
     start = initialState model
