@@ -11,6 +11,8 @@ STATEFORGE explores reachable states breadth-first, checks safety invariants, de
 - Safety invariant checks with explanatory violations.
 - Shortest counterexample reconstruction under BFS ordering.
 - A hard state limit that reports an inconclusive result instead of claiming safety.
+- Optional deadlock detection for reachable states with no enabled transitions.
+- Replayable deadlock traces that become invalid when the model is repaired.
 - Deterministic exploration when transitions are returned deterministically.
 - Metrics: discovered states, expanded states, transitions, and peak frontier.
 
@@ -41,12 +43,13 @@ The trace is minimal in number of transitions because exploration uses breadth-f
 
 ## Library API
 
-Construct a `Model` from an initial state, a transition function, and an invariant, then call `checkModel (Config { stateLimit = 100000 }) model`.
+Construct a `Model` from an initial state, a transition function, and an invariant, then call `checkModel (Config { stateLimit = 100000 }) model`. Use `checkModelWithDeadlocks` when terminal states should be treated as deadlocks; ordinary `checkModel` continues to allow intentional terminal states.
 
 An invariant returns `Nothing` for a valid state or `Just reason` for a violation. The result distinguishes:
 
 - `Safe`: the reachable state space was fully explored.
 - `ViolationFound`: an invariant violation and counterexample were found.
+- `DeadlockFound`: deadlock mode found a reachable state with no enabled transitions.
 - `StateLimitReached`: exploration stopped at the configured bound; safety is **not** established.
 
 States must have an `Ord` instance. Equivalent states must compare equal for deduplication to be sound.
@@ -64,4 +67,4 @@ cabal test all
 cabal run stateforge
 ```
 
-The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, bounded exploration, stale-trace rejection, and a 5,001-state exhaustive traversal. Counterexample replay checks that every recorded action still exists and reaches the recorded state, then confirms that the final invariant violation and reason still match the model.
+The test suite covers safe exhaustion, invariant failure, shortest-trace reconstruction, duplicate-state elimination, bounded exploration, stale-trace rejection, deadlock detection and replay, and a 5,001-state exhaustive traversal. Counterexample replay checks that every recorded action still exists and reaches the recorded state, then confirms that the final invariant violation and reason still match the model.
