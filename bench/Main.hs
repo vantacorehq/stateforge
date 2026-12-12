@@ -1,0 +1,74 @@
+module Main (main) where
+
+import Control.Exception (evaluate)
+import Data.Bits (shiftR, xor)
+import Data.List (sort)
+import Data.Word (Word64)
+import System.CPUTime (getCPUTime)
+import System.Environment (getArgs)
+import System.Info (arch, compilerName, compilerVersion, os)
+import Text.Printf (printf)
+import Stateforge
+
+main :: IO ()
+main = do
+  args <- getArgs
+  let states = case args of
+        value : _ -> max 2 (read value)
+        [] -> 50000
+      model = linearModel states
+      config = Config (states + 1)
+  putStrLn "benchmark=stateforge-linear-state-space"
+  printf "states_requested=%d\n" states
+  printf "compiler=%s-%s\n" compilerName (show compilerVersion)
+  printf "os=%s\narchitecture=%s\n" os arch
+  putStrLn "timer=process_cpu_time"
+  measure "ordered-map" (pure (checkModel config model)) states
+  measure "fingerprint-index"
+    (pure (checkModelWithHash fingerprint config model)) states
+
+measure :: String -> IO (Result Int) -> Int -> IO ()
+measure label action states = do
+  mapM_ (\_ -> run action) [1 .. (2 :: Int)]
+  samples <- mapM (\_ -> timed action) [1 .. (7 :: Int)]
+  let ordered = sort samples
+      median = ordered !! 3
+      p95 = ordered !! 6
+      statesPerSecond = fromIntegral states * 1.0e12 / median
+  printf "strategy=%s median_ms=%.3f p95_ms=%.3f states_per_second=%.0f\n"
+    label (median / 1.0e9) (p95 / 1.0e9) statesPerSecond
+
+run :: IO (Result Int) -> IO ()
+run action = do
+  result <- action
+  _ <- evaluate
+    ( discoveredStates result + expandedStates result
+        + examinedTransitions result + outcomeScore (outcome result)
+    )
+  pure ()
+  where
+    outcomeScore Safe = 0
+    outcomeScore _ = 1
+
+timed :: IO (Result Int) -> IO Double
+timed action = do
+  start <- getCPUTime
+  run action
+  end <- getCPUTime
+  pure (fromIntegral (end - start))
+
+linearModel :: Int -> Model Int
+linearModel limit =
+  Model
+    { initialState = 0
+    , transitions = \state ->
+        [Transition "advance" (state + 1) | state < limit]
+    , invariant = const Nothing
+    }
+
+fingerprint :: Int -> Word64
+fingerprint value =
+  let x = fromIntegral value :: Word64
+      mixed1 = xor x (shiftR x 30) * 0xbf58476d1ce4e5b9
+      mixed2 = xor mixed1 (shiftR mixed1 27) * 0x94d049bb133111eb
+   in xor mixed2 (shiftR mixed2 31)
