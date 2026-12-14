@@ -235,7 +235,7 @@ testHashCollisionScale = do
       model =
         Model
           { initialState = 0
-          , transitions = \\n ->
+          , transitions = \n ->
               if n < finalState then [Transition "advance" (n + 1)] else []
           , invariant = const Nothing
           }
