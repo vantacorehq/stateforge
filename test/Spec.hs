@@ -1,6 +1,7 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import Data.Word (Word64)
 import Stateforge
 
 main :: IO ()
