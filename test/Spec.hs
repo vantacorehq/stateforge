@@ -16,6 +16,7 @@ main = do
   testHashCollisionSafety
   testHashCollisionScale
   testHashStateLimitFrontier
+  testInitialStateViolation
   putStrLn "All STATEFORGE tests passed."
 
 assert :: String -> Bool -> IO ()
@@ -271,3 +272,26 @@ testHashStateLimitFrontier = do
     (peakFrontier result == 2)
   assert "hash-indexed search counts the transition reaching the bound"
     (examinedTransitions result == 3)
+
+testInitialStateViolation :: IO ()
+testInitialStateViolation = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = const []
+          , invariant = \\state ->
+              if state == 0 then Just "initial state is invalid" else Nothing
+          }
+      ordinary = checkModel (Config 0) model
+      hashed = checkModelWithHash (fromIntegral :: Int -> Word64) (Config 0) model
+  assert "initial invariant violation is checked even at a zero state limit"
+    (outcome ordinary == ViolationFound && discoveredStates ordinary == 1)
+  assert "hash-indexed search checks the initial invariant"
+    (outcome hashed == ViolationFound && discoveredStates hashed == 1)
+  case counterexample ordinary of
+    Nothing -> fail "FAILED: missing initial-state counterexample"
+    Just trace -> do
+      assert "initial-state counterexample has no transitions"
+        (null (counterexampleSteps trace))
+      assert "zero-step initial-state counterexample replays"
+        (replayCounterexample model trace == Right 0)
