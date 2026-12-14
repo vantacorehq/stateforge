@@ -94,14 +94,14 @@ checkModelWithHash fingerprint config model =
   let initial = initialState model
       limit = max 1 (stateLimit config)
       initialQueue = Seq.singleton initial
-      initialSeen = Map.singleton (fingerprint initial) [initial]
+      initialSeen = Map.singleton (fingerprint initial) (Set.singleton initial)
       initialParents = Map.singleton initial Nothing
    in search limit initialQueue initialSeen initialParents 1 0 0 1
   where
     search
       :: Int
       -> Seq state
-      -> Map Word64 [state]
+      -> Map Word64 (Set.Set state)
       -> Map state (Maybe (state, String))
       -> Int
       -> Int
@@ -136,14 +136,14 @@ checkModelWithHash fingerprint config model =
           let examined' = examined + 1
               next = targetState edge
               hash = fingerprint next
-              bucket = Map.findWithDefault [] hash buckets
-           in if any (== next) bucket
+              bucket = Map.findWithDefault Set.empty hash buckets
+           in if Set.member next bucket
                 then Right (pending, buckets, count, predecessors, examined')
                 else if count >= limit
                   then Left (pending, buckets, count, examined')
                   else Right
                     ( pending |> next
-                    , Map.insert hash (next : bucket) buckets
+                    , Map.insert hash (Set.insert next bucket) buckets
                     , count + 1
                     , Map.insert next (Just (parent, transitionLabel edge)) predecessors
                     , examined'
