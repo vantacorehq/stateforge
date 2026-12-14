@@ -280,7 +280,7 @@ testInitialStateViolation = do
         Model
           { initialState = (0 :: Int)
           , transitions = const []
-          , invariant = \\state ->
+          , invariant = \state ->
               if state == 0 then Just "initial state is invalid" else Nothing
           }
       ordinary = checkModel (Config 0) model
