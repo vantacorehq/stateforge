@@ -14,6 +14,7 @@ main = do
   testLargeStateSpace
   testDeadlockDetection
   testHashCollisionSafety
+  testHashCollisionScale
   testHashStateLimitFrontier
   putStrLn "All STATEFORGE tests passed."
 
@@ -227,6 +228,24 @@ testStateLimitCountsAdmittedBranches = do
     (peakFrontier result == 2)
   assert "the transition that reaches the limit is counted as examined"
     (examinedTransitions result == 3)
+
+testHashCollisionScale :: IO ()
+testHashCollisionScale = do
+  let finalState = 5000 :: Int
+      model =
+        Model
+          { initialState = 0
+          , transitions = \\n ->
+              if n < finalState then [Transition "advance" (n + 1)] else []
+          , invariant = const Nothing
+          }
+      result = checkModelWithHash (const 7) (Config (finalState + 1)) model
+  assert "large collision bucket remains exhaustive"
+    (outcome result == Safe)
+  assert "large collision bucket retains every distinct state"
+    (discoveredStates result == finalState + 1)
+  assert "large collision bucket expands every state"
+    (expandedStates result == finalState + 1)
 
 testHashStateLimitFrontier :: IO ()
 testHashStateLimitFrontier = do
