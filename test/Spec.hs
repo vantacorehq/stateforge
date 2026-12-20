@@ -129,12 +129,12 @@ testReplayStopsAtFirstViolation = do
   let model =
         Model
           { initialState = (0 :: Int)
-          , transitions = \\n ->
+          , transitions = \n ->
               case n of
                 0 -> [Transition "enter-unsafe" 1]
                 1 -> [Transition "continue-unsafe" 2]
                 _ -> []
-          , invariant = \\n ->
+          , invariant = \n ->
               if n == 1 || n == 2 then Just "unsafe state" else Nothing
           }
       trace =
