@@ -293,6 +293,7 @@ data ReplayError
   | CounterexampleDoesNotViolate
   | CounterexampleIsNotDeadlock
   | DeadlockStateViolatesInvariant !String
+  | IntermediateSafetyViolation !Int !String
   | ViolationReasonMismatch !String !String
   deriving (Eq, Show)
 
@@ -338,5 +339,10 @@ replayCounterexample model trace
         , transitionLabel edge == stepAction step
         , targetState edge == stepState step
         ] of
-        next : _ -> replaySteps (index + 1) next rest
+        next : _
+          | not (null rest) ->
+              case invariant model next of
+                Just reason -> Left (IntermediateSafetyViolation index reason)
+                Nothing -> replaySteps (index + 1) next rest
+          | otherwise -> replaySteps (index + 1) next rest
         [] -> Left (MissingTransition index (stepAction step))
