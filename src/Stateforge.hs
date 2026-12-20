@@ -311,6 +311,9 @@ replayCounterexample model trace
   | counterexampleInitial trace /= initialState model =
       Left InitialStateMismatch
   | otherwise = do
+      case (invariant model (initialState model), counterexampleSteps trace) of
+        (Just reason, _ : _) -> Left (IntermediateSafetyViolation 0 reason)
+        _ -> pure ()
       finalState <- replaySteps 1 (initialState model) (counterexampleSteps trace)
       case counterexampleKind trace of
         SafetyViolation ->
