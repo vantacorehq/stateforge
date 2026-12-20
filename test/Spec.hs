@@ -12,6 +12,7 @@ main = do
   testStateLimit
   testStateLimitCountsAdmittedBranches
   testCounterexampleReplay
+  testReplayStopsAtFirstViolation
   testLargeStateSpace
   testDeadlockDetection
   testHashCollisionSafety
@@ -122,6 +123,32 @@ testCounterexampleReplay = do
             { invariant = const Nothing }
       assert "replay rejects a trace after invariant changes"
         (replayCounterexample changedModel trace == Left CounterexampleDoesNotViolate)
+
+testReplayStopsAtFirstViolation :: IO ()
+testReplayStopsAtFirstViolation = do
+  let model =
+        Model
+          { initialState = (0 :: Int)
+          , transitions = \\n ->
+              case n of
+                0 -> [Transition "enter-unsafe" 1]
+                1 -> [Transition "continue-unsafe" 2]
+                _ -> []
+          , invariant = \\n ->
+              if n == 1 || n == 2 then Just "unsafe state" else Nothing
+          }
+      trace =
+        Counterexample
+          { counterexampleKind = SafetyViolation
+          , counterexampleInitial = 0
+          , counterexampleReason = "unsafe state"
+          , counterexampleSteps =
+              [ Step "enter-unsafe" 1
+              , Step "continue-unsafe" 2
+              ]
+          }
+  assert "replay rejects a trace that continues after its first violation"
+    (replayCounterexample model trace == Left (IntermediateSafetyViolation 1 "unsafe state"))
 
 testLargeStateSpace :: IO ()
 testLargeStateSpace = do
