@@ -1,5 +1,9 @@
 # STATEFORGE
 
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Explicit-state model checking" width="100%">
+</p>
 A deterministic state-space model checker for finite-state distributed systems, written in Haskell.
 
 STATEFORGE explores reachable states breadth-first, checks safety invariants, deduplicates equivalent states, and reconstructs a shortest counterexample trace when a violation is found.
