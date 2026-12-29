@@ -1,6 +1,10 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import Data.Bits (testBit)
+import Data.List (foldl')
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Word (Word64)
 import Stateforge
 
@@ -19,6 +23,7 @@ main = do
   testHashCollisionScale
   testHashStateLimitFrontier
   testInitialStateViolation
+  testExhaustiveSmallGraphs
   putStrLn "All STATEFORGE tests passed."
 
 assert :: String -> Bool -> IO ()
@@ -323,3 +328,68 @@ testInitialStateViolation = do
         (null (counterexampleSteps trace))
       assert "zero-step initial-state counterexample replays"
         (replayCounterexample model trace == Right 0)
+
+
+testExhaustiveSmallGraphs :: IO ()
+testExhaustiveSmallGraphs = do
+  let cases =
+        [ (edgeMask, badMask, initial)
+        | edgeMask <- [0 .. 511]
+        , badMask <- [0 .. 7]
+        , initial <- [0 .. 2]
+        ]
+  mapM_ check cases
+  where
+    check (edgeMask, badMask, initial) = do
+      let model =
+            Model
+              { initialState = initial
+              , transitions = \source ->
+                  [ Transition (show source ++ "->" ++ show target) target
+                  | target <- [0 .. 2]
+                  , testBit edgeMask (source * 3 + target)
+                  ]
+              , invariant = \state ->
+                  if testBit badMask state
+                    then Just ("bad-" ++ show state)
+                    else Nothing
+              }
+          expected = referenceBfs edgeMask badMask initial
+          actual = checkModel (Config 3) model
+          actualDepth = fmap (length . counterexampleSteps) (counterexample actual)
+      assert "exhaustive 3-state graph outcome matches independent BFS oracle"
+        (outcome actual == fst expected)
+      assert "exhaustive 3-state graph shortest counterexample depth matches oracle"
+        (actualDepth == snd expected)
+
+referenceBfs :: Int -> Int -> Int -> (Outcome, Maybe Int)
+referenceBfs edgeMask badMask initial =
+  go [initial] (Set.singleton initial) Map.empty
+  where
+    targets source =
+      [ target
+      | target <- [0 .. 2]
+      , testBit edgeMask (source * 3 + target)
+      ]
+
+    go [] _ _ = (Safe, Nothing)
+    go (current : remaining) visited parents
+      | testBit badMask current =
+          (ViolationFound, Just (distance current parents))
+      | otherwise =
+          let (queue', visited', parents') =
+                foldl' (enqueue current) (remaining, visited, parents) (targets current)
+           in go queue' visited' parents'
+
+    enqueue parent (queue, visited, parents) next
+      | Set.member next visited = (queue, visited, parents)
+      | otherwise =
+          ( queue ++ [next]
+          , Set.insert next visited
+          , Map.insert next (Just parent) parents
+          )
+
+    distance current parents =
+      case Map.lookup current parents of
+        Just (Just parent) -> 1 + distance parent parents
+        _ -> 0
