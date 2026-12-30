@@ -42,11 +42,12 @@ measure label action states = do
   mapM_ (\_ -> run action states) [1 .. (2 :: Int)]
   samples <- mapM (\_ -> timed action states) [1 .. (101 :: Int)]
   let ordered = sort samples
-      median = ordered !! 3
-      p95 = ordered !! 6
+      median = ordered !! 50
+      p99 = ordered !! 100
       statesPerSecond = fromIntegral states * 1.0e12 / median
-  printf "strategy=%s median_ms=%.3f p95_ms=%.3f states_per_second=%.0f\n"
-    label (median / 1.0e9) (p95 / 1.0e9) statesPerSecond
+      statesPerSecondAtP99 = fromIntegral states * 1.0e12 / p99
+  printf "strategy=%s p50_ms=%.3f p99_ms=%.3f states_per_second_p50=%.0f states_per_second_at_p99=%.0f\\n"
+    label (median / 1.0e9) (p99 / 1.0e9) statesPerSecond statesPerSecondAtP99
 
 run :: IO (Result Int) -> Int -> IO ()
 run action expectedStates = do
