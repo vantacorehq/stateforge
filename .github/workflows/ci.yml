@@ -44,4 +44,10 @@ jobs:
       - name: Update package index
         run: cabal update
       - name: Run ordered-map and fingerprint-index benchmark
-        run: cabal bench stateforge-bench --benchmark-options="25000"
+        run: cabal bench stateforge-bench --benchmark-options="25000" | tee stateforge-benchmark.txt
+      - name: Upload model-checker benchmark measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: stateforge-benchmarks
+          path: stateforge-benchmark.txt
+          retention-days: 30
