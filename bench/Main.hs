@@ -46,7 +46,7 @@ measure label action states = do
       p99 = ordered !! 100
       statesPerSecond = fromIntegral states * 1.0e12 / median
       statesPerSecondAtP99 = fromIntegral states * 1.0e12 / p99
-  printf "strategy=%s p50_ms=%.3f p99_ms=%.3f states_per_second_p50=%.0f states_per_second_at_p99=%.0f\\n"
+  printf "strategy=%s p50_ms=%.3f p99_ms=%.3f states_per_second_p50=%.0f states_per_second_at_p99=%.0f\n"
     label (median / 1.0e9) (p99 / 1.0e9) statesPerSecond statesPerSecondAtP99
 
 run :: IO (Result Int) -> Int -> IO ()
