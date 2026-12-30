@@ -30,8 +30,8 @@ main = do
   printf "os=%s\narchitecture=%s\n" os arch
   capabilities <- getNumCapabilities
   processors <- getNumProcessors
-  printf "runtime_capabilities=%d\\n" capabilities
-  printf "logical_processors=%d\\n" processors
+  printf "runtime_capabilities=%d\n" capabilities
+  printf "logical_processors=%d\n" processors
   putStrLn "timer=process_cpu_time"
   measure "ordered-map" (pure (checkModel config model)) states
   measure "fingerprint-index"
@@ -40,7 +40,7 @@ main = do
 measure :: String -> IO (Result Int) -> Int -> IO ()
 measure label action states = do
   mapM_ (\_ -> run action states) [1 .. (2 :: Int)]
-  samples <- mapM (\_ -> timed action states) [1 .. (7 :: Int)]
+  samples <- mapM (\_ -> timed action states) [1 .. (101 :: Int)]
   let ordered = sort samples
       median = ordered !! 3
       p95 = ordered !! 6
