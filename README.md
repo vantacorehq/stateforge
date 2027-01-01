@@ -1,5 +1,6 @@
 # STATEFORGE
 
+[![CI](https://github.com/vantacorehq/stateforge/actions/workflows/ci.yml/badge.svg)](https://github.com/vantacorehq/stateforge/actions/workflows/ci.yml) ![Haskell](https://img.shields.io/badge/Haskell-GHC-5D4F85?logo=haskell&logoColor=white) ![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD--3--Clause-4B7F52)
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Explicit-state model checking" width="100%">
