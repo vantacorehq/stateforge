@@ -18,7 +18,7 @@ jobs:
       matrix:
         ghc: ["9.2", "9.4", "9.6", "9.8"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: haskell-actions/setup@v2
         with:
           ghc-version: ${{ matrix.ghc }}
@@ -36,7 +36,7 @@ jobs:
     name: GHC 9.8 / reproducible benchmark
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: haskell-actions/setup@v2
         with:
           ghc-version: "9.8"
